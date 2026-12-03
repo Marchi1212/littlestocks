@@ -1,0 +1,538 @@
+<title>LittleStocks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>
+:root {
+  --bg: #0A0A14;
+  --bg-card: #12122A;
+  --bg-hover: #1A1A2E;
+  --fg: #E0E0FF;
+  --fg-muted: #6B6B8D;
+  --fg-light: #4A4A6A;
+  --border: #1A1A2E;
+  --accent: #00F0FF;
+  --accent-glow: rgba(0,240,255,0.12);
+  --gain: #00F0FF;
+  --gain-bg: rgba(0,240,255,0.08);
+  --loss: #FF3366;
+  --loss-bg: rgba(255,51,102,0.08);
+  --cat-bricks: #FF4444;
+  --cat-cards: #FFD600;
+  --cat-figures: #FF00FF;
+  --cat-toys: #00F0FF;
+  font-family: 'Inter', -apple-system, sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-height: 100vh; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.app { max-width: 580px; margin: 0 auto; padding: 20px 0 60px; }
+
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.header h1 { font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 20px; letter-spacing: 2px; text-transform: uppercase; }
+.header h1 .lit { color: var(--fg); }
+.header h1 .stk { color: #FF00FF; }
+.header-actions { display: flex; gap: 8px; }
+.header-btn { background: var(--bg-card); border: 1px solid var(--border); color: var(--fg-muted); width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; transition: all 0.15s; }
+.header-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+.portfolio { margin-bottom: 28px; }
+.portfolio .value { font-size: 42px; font-weight: 900; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.portfolio .change { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.portfolio .change.up { color: var(--gain); }
+.portfolio .change.down { color: var(--loss); }
+.portfolio .sub-stats { display: flex; gap: 20px; margin-top: 8px; }
+.portfolio .sub-stat { font-size: 11px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.portfolio .sub-stat strong { color: var(--fg); font-weight: 600; }
+
+.chart-area { height: 80px; margin: 16px 0 4px; position: relative; }
+.chart-area svg { width: 100%; height: 100%; }
+
+.cat-bar { display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
+.cat-bar::-webkit-scrollbar { display: none; }
+.cat-tab { font-size: 11px; font-weight: 700; padding: 6px 12px; border: 1px solid var(--border); background: transparent; color: var(--fg-muted); cursor: pointer; white-space: nowrap; transition: all 0.15s; text-transform: uppercase; letter-spacing: 0.5px; }
+.cat-tab:hover { border-color: var(--fg-muted); color: var(--fg); }
+.cat-tab.active { background: transparent; border-color: var(--accent); color: var(--accent); }
+
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.section-header h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--fg-muted); }
+.section-header .count { font-size: 11px; color: var(--fg-light); }
+
+.item-list { display: flex; flex-direction: column; }
+
+.item-row { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); position: relative; cursor: default; transition: background 0.1s; }
+.item-row:last-child { border-bottom: none; }
+.item-row:hover { background: var(--bg-hover); margin: 0 -12px; padding: 12px; }
+
+.item-emoji { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; font-size: 30px; background: var(--bg-card); border: 1px solid var(--border); position: relative; }
+
+.item-info { min-width: 0; }
+.item-info .name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+.item-info .meta { font-size: 13px; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.item-values { text-align: right; flex-shrink: 0; }
+.item-values .current { font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
+.item-values .pct { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 6px; display: inline-block; margin-top: 2px; }
+.item-values .pct.up { color: var(--gain); background: var(--gain-bg); }
+.item-values .pct.down { color: var(--loss); background: var(--loss-bg); }
+
+.del-btn { position: absolute; top: 8px; right: 0; width: 24px; height: 24px; border: none; background: transparent; color: var(--fg-light); font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.1s; }
+.item-row:hover .del-btn { opacity: 1; }
+.del-btn:hover { color: var(--loss); }
+
+.actions { display: flex; gap: 8px; margin-bottom: 20px; }
+.btn { font-size: 12px; font-weight: 700; border: 1px solid transparent; padding: 10px 18px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.3px; transition: all 0.15s; }
+.btn:active { transform: scale(0.97); }
+.btn-accent { background: transparent; color: var(--accent); border-color: var(--accent); }
+.btn-accent:hover { background: var(--accent-glow); }
+.btn-ghost { background: transparent; color: var(--fg-muted); border-color: var(--border); }
+.btn-ghost:hover { border-color: var(--fg-muted); color: var(--fg); }
+
+.add-form { background: var(--bg-card); border: 1px solid #FF00FF; padding: 20px; margin-bottom: 20px; display: none; }
+.add-form.open { display: block; }
+.add-form h3 { font-size: 13px; font-weight: 700; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form-grid .full { grid-column: 1 / -1; }
+.form-grid input, .form-grid select { font-family: 'Inter', sans-serif; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); width: 100%; }
+.form-grid input:focus, .form-grid select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+.form-grid input::placeholder { color: var(--fg-light); }
+.form-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.photo-btn { font-size: 11px; font-weight: 700; border: 1px dashed var(--border); background: transparent; color: var(--fg-muted); padding: 10px 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all 0.15s; margin-left: auto; text-transform: uppercase; letter-spacing: 0.3px; }
+.photo-btn:hover { border-color: var(--accent); color: var(--accent); }
+.photo-hint { font-size: 11px; color: var(--fg-light); margin-top: 10px; padding: 10px; background: var(--accent-glow); border-left: 2px solid var(--accent); }
+@media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } .form-grid .full { grid-column: 1; } .form-actions { flex-wrap: wrap; } .photo-btn { margin-left: 0; } }
+
+.empty { text-align: center; padding: 48px 20px; color: var(--fg-muted); }
+.empty .icon { font-size: 48px; margin-bottom: 12px; }
+.empty p { font-size: 13px; max-width: 260px; margin: 0 auto; line-height: 1.5; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--bg-card); color: var(--accent); border: 1px solid var(--accent); padding: 8px 20px; font-size: 12px; font-weight: 700; transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); z-index: 100; pointer-events: none; text-transform: uppercase; letter-spacing: 0.3px; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+.auth-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+.auth-screen .auth-logo { font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 28px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 32px; }
+.auth-screen .auth-logo .lit { color: var(--fg); }
+.auth-screen .auth-logo .stk { color: #FF00FF; }
+.auth-box { background: var(--bg-card); border: 1px solid var(--border); padding: 24px; width: 100%; max-width: 360px; }
+.auth-box h2 { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; color: var(--accent); }
+.auth-box input { font-family: 'Inter', sans-serif; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); width: 100%; display: block; margin-bottom: 8px; }
+.auth-box input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+.auth-box input::placeholder { color: var(--fg-light); }
+.auth-box .btn { width: 100%; margin-top: 8px; }
+.auth-switch { font-size: 12px; color: var(--fg-muted); margin-top: 16px; text-align: center; }
+.auth-switch a { color: var(--accent); cursor: pointer; text-decoration: none; }
+.auth-switch a:hover { color: #FF00FF; }
+.auth-error { font-size: 11px; color: var(--loss); margin-bottom: 8px; display: none; }
+
+.avatar-btn { width: 42px; height: 42px; border: 1px solid #FF00FF; background: var(--bg-card); color: #FF00FF; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; font-weight: 700; overflow: hidden; }
+.avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
+
+.profile-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+.profile-overlay.open { display: flex; }
+.profile-card { background: var(--bg-card); border: 1px solid #FF00FF; padding: 24px; width: 100%; max-width: 380px; position: relative; }
+.profile-card h2 { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; color: #FF00FF; }
+.profile-close { position: absolute; top: 12px; right: 16px; background: none; border: none; color: var(--fg-muted); font-size: 18px; cursor: pointer; }
+.profile-close:hover { color: var(--fg); }
+.profile-avatar-area { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.profile-avatar { width: 72px; height: 72px; border: 2px solid #FF00FF; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #FF00FF; overflow: hidden; cursor: pointer; position: relative; flex-shrink: 0; }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar-hint { font-size: 11px; color: var(--fg-light); }
+.profile-card input { font-family: 'Inter', sans-serif; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); width: 100%; display: block; margin-bottom: 8px; }
+.profile-card input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+.profile-card input::placeholder { color: var(--fg-light); }
+.profile-card label { font-size: 11px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.3px; display: block; margin-bottom: 4px; margin-top: 8px; }
+.profile-card label:first-of-type { margin-top: 0; }
+.profile-actions { display: flex; gap: 8px; margin-top: 16px; }
+.profile-actions .btn { flex: 1; }
+.btn-danger { background: transparent; color: var(--loss); border-color: var(--loss); }
+.btn-danger:hover { background: var(--loss-bg); }
+</style>
+
+<div class="auth-screen" id="authScreen">
+  <div class="auth-logo"><span class="lit">Little</span><span class="stk">Stocks</span></div>
+  <div class="auth-box" id="authBox">
+    <h2 id="authTitle">Registrieren</h2>
+    <div class="auth-error" id="authError"></div>
+    <input type="text" id="authNick" placeholder="Nickname">
+    <input type="email" id="authEmail" placeholder="E-Mail">
+    <input type="password" id="authPass" placeholder="Passwort">
+    <button class="btn btn-accent" onclick="authSubmit()" id="authBtn">Account erstellen</button>
+    <div class="auth-switch" id="authSwitch">Schon dabei? <a onclick="toggleAuth()">Einloggen</a></div>
+  </div>
+</div>
+
+<div class="app" id="mainApp" style="display:none;">
+  <div class="header">
+    <h1><span class="lit">Little</span><span class="stk">Stocks</span></h1>
+    <div class="header-actions">
+      <button class="header-btn" onclick="toggleForm()" title="Hinzufügen">+</button>
+      <button class="header-btn" onclick="photoUploadGlobal()" title="Foto erkennen">📷</button>
+      <button class="avatar-btn" onclick="openProfile()" id="avatarBtn" title="Profil"></button>
+    </div>
+  </div>
+
+  <div class="portfolio">
+    <div class="value" id="totalValue">0,00 €</div>
+    <div class="change up" id="totalGain"></div>
+    <div class="sub-stats">
+      <div class="sub-stat"><strong id="totalCount">0</strong> Positionen</div>
+      <div class="sub-stat">Investiert <strong id="totalInvested">0,00 €</strong></div>
+    </div>
+  </div>
+
+  <div class="chart-area" id="chartArea"></div>
+
+  <div class="cat-bar" id="catBar"></div>
+
+  <div class="actions">
+    <button class="btn btn-accent" onclick="toggleForm()">+ Position</button>
+    <button class="btn btn-ghost" onclick="loadDemo()">Demo</button>
+  </div>
+
+  <div class="add-form" id="addForm">
+    <h3>Neue Position</h3>
+    <div class="form-grid">
+      <select id="inputCat"><option value="">Kategorie</option></select>
+      <select id="inputBrand"><option value="">Marke</option></select>
+      <select id="inputType"><option value="">Typ</option></select>
+      <input type="text" id="inputNumber" placeholder="Artikelnr. (optional)">
+      <input type="text" id="inputName" placeholder="Name" class="full">
+      <input type="text" id="inputTheme" placeholder="Serie / Thema">
+      <input type="text" id="inputCondition" placeholder="Zustand (OVP, lose, PSA …)">
+      <input type="number" id="inputPaid" placeholder="Kaufpreis €" step="0.01">
+      <input type="number" id="inputCurrent" placeholder="Aktueller Wert €" step="0.01">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-accent" onclick="addItem()">Speichern</button>
+      <button class="btn btn-ghost" onclick="toggleForm()">Abbrechen</button>
+      <button class="photo-btn" onclick="photoUpload()">📷 Foto</button>
+    </div>
+    <div class="photo-hint" id="photoHint" hidden>Foto-Erkennung kommt bald. Foto machen → LittleStocks erkennt automatisch was es ist.</div>
+  </div>
+
+  <div class="section-header">
+    <h2 id="listTitle">Positionen</h2>
+    <span class="count" id="itemCount"></span>
+  </div>
+
+  <div class="item-list" id="itemList"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="profile-overlay" id="profileOverlay">
+  <div class="profile-card">
+    <button class="profile-close" onclick="closeProfile()">✕</button>
+    <h2>Profil</h2>
+    <div class="profile-avatar-area">
+      <div class="profile-avatar" id="profileAvatar" onclick="document.getElementById('avatarUpload').click()"></div>
+      <div>
+        <div style="font-weight:700;font-size:15px;" id="profileNickDisplay"></div>
+        <div class="profile-avatar-hint">Klick aufs Bild zum Ändern</div>
+      </div>
+    </div>
+    <input type="file" id="avatarUpload" accept="image/*" style="display:none" onchange="uploadAvatar(this)">
+    <label>Nickname</label>
+    <input type="text" id="profileNick" placeholder="Nickname">
+    <label>E-Mail</label>
+    <input type="email" id="profileEmail" placeholder="E-Mail">
+    <label>Neues Passwort</label>
+    <input type="password" id="profilePass" placeholder="Leer = nicht ändern">
+    <div class="profile-actions">
+      <button class="btn btn-accent" onclick="saveProfile()">Speichern</button>
+      <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = {
+  bricks:  { label:'Klemmbausteine', emoji:'🧱', color:'var(--cat-bricks)',  types:['Set','Figur','Einzelteil'], brands:['Andere'], api:'BrickLink' },
+  cards:   { label:'Sammelkarten',   emoji:'🃏', color:'var(--cat-cards)',   types:['Karte','Pack','Display','Deck'], brands:['Pokémon TCG','Yu-Gi-Oh!','Magic: The Gathering','Andere'], api:'pokemontcg.io / Scryfall / YGOPRODeck' },
+  figures: { label:'Sammelfiguren',  emoji:'🦖', color:'var(--cat-figures)', types:['Figur','Set','Zubehör'],    brands:['Schleich','Papo','Funko Pop','Andere'], api:'eBay Sold (Apify)' },
+  toys:    { label:'Spielzeug',      emoji:'🚗', color:'var(--cat-toys)',    types:['Fahrzeug','Figur','Set','Zubehör'], brands:['Hot Wheels','Barbie','Playmobil','Matchbox','Andere'], api:'eBay Sold (Apify)' },
+};
+
+const DEMO = [
+  { id:'d1',  cat:'bricks',  brand:'',              type:'Set',      number:'75192', name:'Millennium Falcon UCS',  theme:'Star Wars',    condition:'OVP', paid:849.99, current:1289 },
+  { id:'d2',  cat:'bricks',  brand:'',              type:'Set',      number:'71043', name:'Schloss Hogwarts',       theme:'Harry Potter', condition:'OVP', paid:469.99, current:749 },
+  { id:'d3',  cat:'bricks',  brand:'',              type:'Figur',    number:'sw0449',name:'Boba Fett (Cloud City)', theme:'Star Wars',    condition:'lose',paid:120, current:650 },
+  { id:'d4',  cat:'cards',   brand:'Pokémon TCG',   type:'Karte',    number:'4/102', name:'Glurak (1. Edition)',    theme:'Base Set',     condition:'PSA 8', paid:150, current:890 },
+  { id:'d5',  cat:'cards',   brand:'Pokémon TCG',   type:'Karte',    number:'58/102',name:'Pikachu (1. Edition)',   theme:'Base Set',     condition:'NM',    paid:45, current:320 },
+  { id:'d6',  cat:'cards',   brand:'Magic: The Gathering', type:'Karte', number:'',  name:'Black Lotus (Beta)',     theme:'Beta',         condition:'HP',    paid:800, current:4200 },
+  { id:'d7',  cat:'figures', brand:'Schleich',      type:'Figur',    number:'',      name:'T-Rex (grün, groß)',     theme:'Dinosaurs',    condition:'OVP', paid:29.99, current:65 },
+  { id:'d8',  cat:'figures', brand:'Schleich',      type:'Figur',    number:'',      name:'Velociraptor Blue',      theme:'Dinosaurs',    condition:'lose',paid:12.99, current:28 },
+  { id:'d9',  cat:'figures', brand:'Funko Pop',     type:'Figur',    number:'01',    name:'Batman (Blue Box)',      theme:'DC Heroes',    condition:'OVP', paid:12.99, current:185 },
+  { id:'d10', cat:'toys',    brand:'Hot Wheels',    type:'Fahrzeug', number:'',      name:'67 Camaro (Redline)',    theme:'Redline',      condition:'lose',paid:5, current:120 },
+  { id:'d11', cat:'toys',    brand:'Hot Wheels',    type:'Fahrzeug', number:'',      name:'Custom Mustang (Spectraflame)', theme:'Redline', condition:'OVP', paid:8, current:350 },
+  { id:'d12', cat:'toys',    brand:'Playmobil',     type:'Set',      number:'3666',  name:'Ritterburg (groß)',      theme:'Ritter',       condition:'OVP', paid:89.99, current:280 },
+];
+
+let items = [];
+let currentCat = 'all';
+let currentUser = null;
+let authMode = 'register';
+
+function getUsers() { try { return JSON.parse(localStorage.getItem('littlestocks-users') || '{}'); } catch(e) { return {}; } }
+function setUsers(u) { localStorage.setItem('littlestocks-users', JSON.stringify(u)); }
+
+function toggleAuth() {
+  authMode = authMode === 'register' ? 'login' : 'register';
+  document.getElementById('authTitle').textContent = authMode === 'register' ? 'Registrieren' : 'Einloggen';
+  document.getElementById('authBtn').textContent = authMode === 'register' ? 'Account erstellen' : 'Einloggen';
+  document.getElementById('authSwitch').innerHTML = authMode === 'register'
+    ? 'Schon dabei? <a onclick="toggleAuth()">Einloggen</a>'
+    : 'Neu hier? <a onclick="toggleAuth()">Registrieren</a>';
+  document.getElementById('authNick').style.display = authMode === 'register' ? '' : 'none';
+  document.getElementById('authError').style.display = 'none';
+}
+
+function authSubmit() {
+  const nick = document.getElementById('authNick').value.trim();
+  const email = document.getElementById('authEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('authPass').value;
+  const err = document.getElementById('authError');
+
+  if (!email || !pass) { err.textContent = 'E-Mail + Passwort eingeben'; err.style.display = 'block'; return; }
+
+  const users = getUsers();
+
+  if (authMode === 'register') {
+    if (!nick) { err.textContent = 'Nickname eingeben'; err.style.display = 'block'; return; }
+    if (users[email]) { err.textContent = 'E-Mail schon vergeben'; err.style.display = 'block'; return; }
+    users[email] = { nick, email, pass, avatar: '' };
+    setUsers(users);
+    loginAs(users[email]);
+  } else {
+    if (!users[email] || users[email].pass !== pass) { err.textContent = 'Falsche Daten'; err.style.display = 'block'; return; }
+    loginAs(users[email]);
+  }
+}
+
+function loginAs(user) {
+  currentUser = user;
+  localStorage.setItem('littlestocks-session', user.email);
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = '';
+  updateAvatarBtn();
+  load();
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('littlestocks-session');
+  closeProfile();
+  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('authScreen').style.display = '';
+  document.getElementById('authEmail').value = '';
+  document.getElementById('authPass').value = '';
+  document.getElementById('authNick').value = '';
+  authMode = 'login';
+  toggleAuth();
+  items = [];
+}
+
+function updateAvatarBtn() {
+  if (!currentUser) return;
+  const btn = document.getElementById('avatarBtn');
+  if (currentUser.avatar) {
+    btn.innerHTML = '<img src="' + currentUser.avatar + '">';
+  } else {
+    btn.textContent = currentUser.nick.charAt(0).toUpperCase();
+  }
+}
+
+function openProfile() {
+  if (!currentUser) return;
+  document.getElementById('profileNick').value = currentUser.nick;
+  document.getElementById('profileEmail').value = currentUser.email;
+  document.getElementById('profilePass').value = '';
+  document.getElementById('profileNickDisplay').textContent = currentUser.nick;
+  const av = document.getElementById('profileAvatar');
+  if (currentUser.avatar) {
+    av.innerHTML = '<img src="' + currentUser.avatar + '">';
+  } else {
+    av.textContent = currentUser.nick.charAt(0).toUpperCase();
+  }
+  document.getElementById('profileOverlay').classList.add('open');
+}
+
+function closeProfile() { document.getElementById('profileOverlay').classList.remove('open'); }
+
+function uploadAvatar(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const size = 200;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const scale = Math.max(size / img.width, size / img.height);
+      const w = img.width * scale, h = img.height * scale;
+      ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      currentUser.avatar = canvas.toDataURL('image/jpeg', 0.7);
+      const users = getUsers();
+      users[currentUser.email] = currentUser;
+      setUsers(users);
+      updateAvatarBtn();
+      const av = document.getElementById('profileAvatar');
+      av.innerHTML = '<img src="' + currentUser.avatar + '">';
+      toast('Profilbild gespeichert');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveProfile() {
+  const nick = document.getElementById('profileNick').value.trim();
+  const newPass = document.getElementById('profilePass').value;
+  if (!nick) { toast('Nickname eingeben'); return; }
+  const users = getUsers();
+  currentUser.nick = nick;
+  if (newPass) currentUser.pass = newPass;
+  users[currentUser.email] = currentUser;
+  setUsers(users);
+  updateAvatarBtn();
+  closeProfile();
+  toast('Profil gespeichert');
+}
+
+function checkSession() {
+  const email = localStorage.getItem('littlestocks-session');
+  if (email) {
+    const users = getUsers();
+    if (users[email]) { loginAs(users[email]); return; }
+  }
+  document.getElementById('authScreen').style.display = '';
+  document.getElementById('mainApp').style.display = 'none';
+}
+
+function load() {
+  if (!currentUser) return;
+  const key = 'littlestocks-' + currentUser.email + '-items';
+  try { const s = localStorage.getItem(key); if (s) items = JSON.parse(s); else items = []; } catch(e) { items = []; }
+  buildCatBar(); populateCatSelect(); render();
+}
+
+function save() {
+  if (!currentUser) return;
+  const key = 'littlestocks-' + currentUser.email + '-items';
+  try { localStorage.setItem(key, JSON.stringify(items)); } catch(e) {}
+}
+
+function buildCatBar() {
+  const bar = document.getElementById('catBar');
+  let h = '<button class="cat-tab active" onclick="filterCat(\'all\',this)">Alles</button>';
+  for (const [k, c] of Object.entries(CATEGORIES)) h += `<button class="cat-tab" onclick="filterCat('${k}',this)">${c.emoji} ${c.label}</button>`;
+  bar.innerHTML = h;
+}
+
+function populateCatSelect() {
+  const catSel = document.getElementById('inputCat');
+  catSel.innerHTML = '<option value="">Kategorie</option>';
+  for (const [k, c] of Object.entries(CATEGORIES)) catSel.innerHTML += `<option value="${k}">${c.emoji} ${c.label}</option>`;
+  catSel.addEventListener('change', () => {
+    const c = CATEGORIES[catSel.value];
+    const brandSel = document.getElementById('inputBrand');
+    const typeSel = document.getElementById('inputType');
+    brandSel.innerHTML = '<option value="">Marke</option>';
+    typeSel.innerHTML = '<option value="">Typ</option>';
+    if (c) { c.brands.forEach(b => brandSel.innerHTML += `<option value="${b}">${b}</option>`); c.types.forEach(t => typeSel.innerHTML += `<option value="${t}">${t}</option>`); }
+  });
+}
+
+function filterCat(cat, el) { currentCat = cat; document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); render(); }
+function toggleForm() { const f = document.getElementById('addForm'); f.classList.toggle('open'); document.getElementById('photoHint').hidden = true; if (f.classList.contains('open')) document.getElementById('inputCat').focus(); }
+function photoUpload() { document.getElementById('photoHint').hidden = !document.getElementById('photoHint').hidden; }
+function photoUploadGlobal() { document.getElementById('addForm').classList.add('open'); document.getElementById('photoHint').hidden = false; }
+
+function addItem() {
+  const cat = document.getElementById('inputCat').value, brand = document.getElementById('inputBrand').value, type = document.getElementById('inputType').value;
+  const name = document.getElementById('inputName').value.trim(), number = document.getElementById('inputNumber').value.trim();
+  const theme = document.getElementById('inputTheme').value.trim(), condition = document.getElementById('inputCondition').value.trim();
+  const paid = parseFloat(document.getElementById('inputPaid').value) || 0, current = parseFloat(document.getElementById('inputCurrent').value) || 0;
+  if (!cat || !name) { toast('Kategorie + Name eingeben'); return; }
+  items.push({ id:'i'+Date.now(), cat, brand, type:type||'Sonstiges', number, name, theme, condition, paid, current });
+  save(); render();
+  ['inputNumber','inputName','inputTheme','inputCondition','inputPaid','inputCurrent'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('inputBrand').selectedIndex = 0; document.getElementById('inputType').selectedIndex = 0;
+  toast(name + ' hinzugefügt');
+}
+
+function removeItem(id) { const it = items.find(x => x.id === id); items = items.filter(x => x.id !== id); save(); render(); if (it) toast(it.name + ' entfernt'); }
+
+function loadDemo() { items = [...DEMO]; save(); render(); document.getElementById('addForm').classList.remove('open'); toast(DEMO.length + ' Positionen geladen'); }
+
+function render() {
+  const f = currentCat === 'all' ? items : items.filter(x => x.cat === currentCat);
+  const tv = items.reduce((s, x) => s + x.current, 0), ti = items.reduce((s, x) => s + x.paid, 0), g = tv - ti, p = ti > 0 ? (g / ti * 100) : 0;
+
+  document.getElementById('totalValue').textContent = fmt(tv);
+  const ge = document.getElementById('totalGain');
+  ge.textContent = (g >= 0 ? '+' : '') + fmt(g) + (ti > 0 ? ` (${(p >= 0 ? '+' : '')}${p.toFixed(1)}%)` : '');
+  ge.className = 'change ' + (g >= 0 ? 'up' : 'down');
+  document.getElementById('totalCount').textContent = items.length;
+  document.getElementById('totalInvested').textContent = fmt(ti);
+
+  renderChart(items);
+
+  const labels = { all:'Positionen', ...Object.fromEntries(Object.entries(CATEGORIES).map(([k,v]) => [k, v.label])) };
+  document.getElementById('listTitle').textContent = labels[currentCat] || 'Positionen';
+  document.getElementById('itemCount').textContent = f.length > 0 ? f.length + ' Stück' : '';
+
+  const list = document.getElementById('itemList');
+  if (f.length === 0) { list.innerHTML = '<div class="empty"><div class="icon">📦</div><p>Noch keine Positionen. Füge dein erstes Stück hinzu oder lade die Demo.</p></div>'; return; }
+
+  list.innerHTML = [...f].sort((a, b) => b.current - a.current).map(it => {
+    const cat = CATEGORIES[it.cat] || CATEGORIES.toys;
+    const gain = it.current - it.paid, pct = it.paid > 0 ? (gain / it.paid * 100) : 0, up = gain >= 0;
+    const metaParts = [it.brand, it.theme, it.condition].filter(Boolean);
+    return `<div class="item-row">
+      <button class="del-btn" onclick="removeItem('${it.id}')" title="Entfernen">✕</button>
+      <div class="item-emoji" style="border-color:${cat.color};color:${cat.color}">${cat.emoji}</div>
+      <div class="item-info">
+        <div class="name">${esc(it.name)}</div>
+        <div class="meta">${metaParts.map(m => esc(m)).join(' · ')}</div>
+      </div>
+      <div class="item-values">
+        <div class="current">${fmt(it.current)}</div>
+        <div class="pct ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${(pct >= 0 ? '+' : '')}${pct.toFixed(0)}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderChart(data) {
+  const area = document.getElementById('chartArea');
+  if (data.length === 0) { area.innerHTML = ''; return; }
+  const tv = data.reduce((s, x) => s + x.current, 0), ti = data.reduce((s, x) => s + x.paid, 0);
+  const up = tv >= ti;
+  const w = 520, h = 80, n = 20;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const v = ti + (tv - ti) * t + Math.sin(i * 1.8) * (tv - ti) * 0.06 + Math.sin(i * 3.7) * (tv - ti) * 0.03;
+    pts.push(Math.max(0, v));
+  }
+  const mn = Math.min(...pts) * 0.95, mx = Math.max(...pts) * 1.02, rng = mx - mn || 1;
+  const coords = pts.map((v, i) => `${(i / n * w).toFixed(1)},${(h - 4 - (v - mn) / rng * (h - 8)).toFixed(1)}`);
+  const col = up ? 'var(--gain)' : 'var(--loss)';
+  const gradId = 'cg' + Date.now();
+  area.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity="0.25"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${h} ${coords.join(' ')} ${w},${h}" fill="url(#${gradId})"/>
+    <polyline points="${coords.join(' ')}" fill="none" stroke="${col}" stroke-width="2"/>
+    <circle cx="${(w).toFixed(1)}" cy="${coords[coords.length-1].split(',')[1]}" r="3" fill="${col}"/>
+  </svg>`;
+}
+
+function fmt(n) { return n.toLocaleString('de-DE', { style:'currency', currency:'EUR' }); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function toast(m) { const e = document.getElementById('toast'); e.textContent = m; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2000); }
+document.getElementById('inputCurrent').addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+document.getElementById('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') authSubmit(); });
+document.getElementById('profileOverlay').addEventListener('click', e => { if (e.target === document.getElementById('profileOverlay')) closeProfile(); });
+checkSession();
+</script>
