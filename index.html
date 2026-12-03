@@ -231,6 +231,9 @@ body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-
     <div class="search-results" id="searchResults"></div>
     <div class="search-selected" id="searchSelected"></div>
     <div class="condition-btns" id="conditionBtns"></div>
+    <div class="form-grid" style="margin-top:10px">
+      <input type="number" id="inputPaid" placeholder="Kaufpreis € (optional)" step="0.01">
+    </div>
     <div class="form-actions">
       <button class="btn btn-accent" onclick="addItem()">Speichern</button>
       <button class="btn btn-ghost" onclick="toggleForm()">Abbrechen</button>
@@ -591,7 +594,33 @@ async function searchYuGiOh(q) {
   }));
 }
 
+let brickSets = null;
+async function loadBrickSets() {
+  if (brickSets) return brickSets;
+  try {
+    const r = await fetch('/sets.json');
+    if (!r.ok) return [];
+    brickSets = await r.json();
+    return brickSets;
+  } catch(e) { return []; }
+}
+
 async function searchGeneric(q, cat) {
+  if (cat === 'bricks' || !cat) {
+    const sets = await loadBrickSets();
+    if (sets.length === 0) return [];
+    const ql = q.toLowerCase();
+    const isNum = /^\d{3,}/.test(q);
+    let found = sets.filter(s => isNum ? s.n.startsWith(q) : s.nm.toLowerCase().includes(ql));
+    found.sort((a, b) => b.y - a.y);
+    return found.slice(0, 8).map(s => ({
+      name: s.nm, number: s.n, theme: s.t,
+      type: 'Set', brand: '',
+      meta: [s.n, s.t, s.y, s.p + ' Teile'].filter(Boolean).join(' · '),
+      image: s.i || '',
+      uvp: 0, price: 0
+    }));
+  }
   return [];
 }
 
@@ -610,8 +639,10 @@ function addItem() {
   const name = selectedResult ? selectedResult.name : searchText;
   const number = selectedResult ? selectedResult.number : '';
   const theme = selectedResult ? selectedResult.theme : '';
-  const paid = selectedResult ? (selectedResult.uvp || selectedResult.price || 0) : 0;
+  const userPaid = parseFloat(document.getElementById('inputPaid').value) || 0;
+  const uvp = selectedResult ? (selectedResult.uvp || 0) : 0;
   const current = selectedResult ? (selectedResult.price || 0) : 0;
+  const paid = userPaid || uvp || current;
   const resultBrand = selectedResult ? (selectedResult.brand || brand) : brand;
   const resultType = selectedResult ? (selectedResult.type || type || 'Sonstiges') : (type || 'Sonstiges');
 
@@ -619,6 +650,7 @@ function addItem() {
   items.push({ id:'i'+Date.now(), cat, brand: resultBrand, type: resultType, number, name, theme, condition, paid, current });
   save(); render();
   document.getElementById('inputSearch').value = '';
+  document.getElementById('inputPaid').value = '';
   document.getElementById('inputBrand').selectedIndex = 0;
   document.getElementById('inputType').selectedIndex = 0;
   selectedResult = null;
