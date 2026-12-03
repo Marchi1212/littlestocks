@@ -146,6 +146,9 @@ body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-
 .auth-box input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
 .auth-box input::placeholder { color: var(--fg-light); }
 .auth-box .btn { width: 100%; margin-top: 8px; }
+.auth-forgot { font-size: 11px; margin-top: 12px; text-align: center; }
+.auth-forgot a { color: var(--fg-muted); cursor: pointer; text-decoration: none; }
+.auth-forgot a:hover { color: var(--accent); }
 .auth-switch { font-size: 12px; color: var(--fg-muted); margin-top: 16px; text-align: center; }
 .auth-switch a { color: var(--accent); cursor: pointer; text-decoration: none; }
 .auth-switch a:hover { color: #FF00FF; }
@@ -184,6 +187,7 @@ body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-
     <input type="email" id="authEmail" placeholder="E-Mail">
     <input type="password" id="authPass" placeholder="Passwort">
     <button class="btn btn-accent" onclick="authSubmit()" id="authBtn">Account erstellen</button>
+    <div class="auth-forgot" id="authForgot" style="display:none"><a onclick="showReset()">Passwort vergessen?</a></div>
     <div class="auth-switch" id="authSwitch">Schon dabei? <a onclick="toggleAuth()">Einloggen</a></div>
   </div>
 </div>
@@ -309,14 +313,31 @@ function getUsers() { try { return JSON.parse(localStorage.getItem('littlestocks
 function setUsers(u) { localStorage.setItem('littlestocks-users', JSON.stringify(u)); }
 
 function toggleAuth() {
-  authMode = authMode === 'register' ? 'login' : 'register';
+  authMode = (authMode === 'register') ? 'login' : 'register';
   document.getElementById('authTitle').textContent = authMode === 'register' ? 'Registrieren' : 'Einloggen';
   document.getElementById('authBtn').textContent = authMode === 'register' ? 'Account erstellen' : 'Einloggen';
   document.getElementById('authSwitch').innerHTML = authMode === 'register'
     ? 'Schon dabei? <a onclick="toggleAuth()">Einloggen</a>'
     : 'Neu hier? <a onclick="toggleAuth()">Registrieren</a>';
   document.getElementById('authNick').style.display = authMode === 'register' ? '' : 'none';
+  document.getElementById('authEmail').type = authMode === 'register' ? 'email' : 'text';
+  document.getElementById('authEmail').placeholder = authMode === 'register' ? 'E-Mail' : 'E-Mail oder Nickname';
+  document.getElementById('authPass').placeholder = authMode === 'reset' ? 'Neues Passwort' : 'Passwort';
   document.getElementById('authError').style.display = 'none';
+  document.getElementById('authForgot').style.display = authMode === 'login' ? '' : 'none';
+}
+
+function showReset() {
+  authMode = 'reset';
+  document.getElementById('authTitle').textContent = 'Passwort zurücksetzen';
+  document.getElementById('authBtn').textContent = 'Passwort ändern';
+  document.getElementById('authSwitch').innerHTML = '<a onclick="toggleAuth()">Zurück zum Login</a>';
+  document.getElementById('authNick').style.display = 'none';
+  document.getElementById('authEmail').type = 'text';
+  document.getElementById('authEmail').placeholder = 'E-Mail oder Nickname';
+  document.getElementById('authPass').placeholder = 'Neues Passwort';
+  document.getElementById('authError').style.display = 'none';
+  document.getElementById('authForgot').style.display = 'none';
 }
 
 function authSubmit() {
@@ -325,19 +346,34 @@ function authSubmit() {
   const pass = document.getElementById('authPass').value;
   const err = document.getElementById('authError');
 
-  if (!email || !pass) { err.textContent = 'E-Mail + Passwort eingeben'; err.style.display = 'block'; return; }
-
   const users = getUsers();
 
   if (authMode === 'register') {
     if (!nick) { err.textContent = 'Nickname eingeben'; err.style.display = 'block'; return; }
+    if (!email || !pass) { err.textContent = 'Alle Felder ausfüllen'; err.style.display = 'block'; return; }
     if (users[email]) { err.textContent = 'E-Mail schon vergeben'; err.style.display = 'block'; return; }
+    const nickTaken = Object.values(users).some(u => u.nick.toLowerCase() === nick.toLowerCase());
+    if (nickTaken) { err.textContent = 'Nickname schon vergeben'; err.style.display = 'block'; return; }
     users[email] = { nick, email, pass, avatar: '' };
     setUsers(users);
     loginAs(users[email]);
+  } else if (authMode === 'reset') {
+    const input = email;
+    if (!input) { err.textContent = 'E-Mail oder Nickname eingeben'; err.style.display = 'block'; return; }
+    let found = users[input];
+    if (!found) found = Object.values(users).find(u => u.nick.toLowerCase() === input.toLowerCase());
+    if (!found) { err.textContent = 'Account nicht gefunden'; err.style.display = 'block'; return; }
+    if (!pass) { err.textContent = 'Neues Passwort eingeben'; err.style.display = 'block'; return; }
+    users[found.email].pass = pass;
+    setUsers(users);
+    loginAs(users[found.email]);
   } else {
-    if (!users[email] || users[email].pass !== pass) { err.textContent = 'Falsche Daten'; err.style.display = 'block'; return; }
-    loginAs(users[email]);
+    const input = email;
+    if (!input || !pass) { err.textContent = 'E-Mail/Nickname + Passwort eingeben'; err.style.display = 'block'; return; }
+    let found = users[input];
+    if (!found) found = Object.values(users).find(u => u.nick.toLowerCase() === input.toLowerCase());
+    if (!found || found.pass !== pass) { err.textContent = 'Falsche Daten'; err.style.display = 'block'; return; }
+    loginAs(found);
   }
 }
 
@@ -359,7 +395,7 @@ function logout() {
   document.getElementById('authEmail').value = '';
   document.getElementById('authPass').value = '';
   document.getElementById('authNick').value = '';
-  authMode = 'login';
+  authMode = 'register';
   toggleAuth();
   items = [];
 }
@@ -441,6 +477,11 @@ function checkSession() {
   }
   document.getElementById('authScreen').style.display = '';
   document.getElementById('mainApp').style.display = 'none';
+  const users = getUsers();
+  if (Object.keys(users).length > 0) {
+    authMode = 'register';
+    toggleAuth();
+  }
 }
 
 function load() {
