@@ -101,6 +101,34 @@ body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-
 .photo-hint { font-size: 11px; color: var(--fg-light); margin-top: 10px; padding: 10px; background: var(--accent-glow); border-left: 2px solid var(--accent); }
 @media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } .form-grid .full { grid-column: 1; } .form-actions { flex-wrap: wrap; } .photo-btn { margin-left: 0; } }
 
+.condition-btns { display: flex; gap: 6px; margin-top: 12px; }
+.condition-btn { flex: 1; padding: 10px 4px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); background: transparent; color: var(--fg-muted); cursor: pointer; text-align: center; text-transform: uppercase; letter-spacing: 0.3px; transition: all 0.15s; }
+.condition-btn:hover { border-color: var(--fg-muted); color: var(--fg); }
+.condition-btn.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+.search-row { display: flex; gap: 8px; }
+.search-row input { flex: 1; }
+.search-btn { padding: 10px 14px !important; white-space: nowrap; flex-shrink: 0; }
+.search-results { max-height: 200px; overflow-y: auto; margin-top: 8px; display: none; }
+.search-results.open { display: block; }
+.search-result { display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer; border: 1px solid var(--border); margin-bottom: 4px; transition: all 0.1s; }
+.search-result:hover { border-color: var(--accent); background: var(--accent-glow); }
+.search-result img { width: 40px; height: 40px; object-fit: contain; background: #fff; }
+.search-result .sr-info { flex: 1; min-width: 0; }
+.search-result .sr-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-result .sr-meta { font-size: 11px; color: var(--fg-muted); }
+.search-result .sr-price { font-size: 14px; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+.search-loading { font-size: 12px; color: var(--fg-muted); padding: 12px 0; text-align: center; }
+.search-selected { margin-top: 10px; padding: 12px; border: 1px solid var(--accent); background: var(--accent-glow); display: none; font-size: 13px; }
+.search-selected.open { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.search-selected .ss-info { flex: 1; }
+.search-selected .ss-name { font-weight: 700; }
+.search-selected .ss-prices { display: flex; gap: 16px; margin-top: 4px; }
+.search-selected .ss-price { font-size: 12px; color: var(--fg-muted); }
+.search-selected .ss-price strong { color: var(--fg); }
+.search-selected .ss-clear { background: none; border: none; color: var(--fg-muted); cursor: pointer; font-size: 14px; }
+.search-selected .ss-clear:hover { color: var(--loss); }
+
 .empty { text-align: center; padding: 48px 20px; color: var(--fg-muted); }
 .empty .icon { font-size: 48px; margin-bottom: 12px; }
 .empty p { font-size: 13px; max-width: 260px; margin: 0 auto; line-height: 1.5; }
@@ -194,13 +222,15 @@ body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-
       <select id="inputCat"><option value="">Kategorie</option></select>
       <select id="inputBrand"><option value="">Marke</option></select>
       <select id="inputType"><option value="">Typ</option></select>
-      <input type="text" id="inputNumber" placeholder="Artikelnr. (optional)">
-      <input type="text" id="inputName" placeholder="Name" class="full">
-      <input type="text" id="inputTheme" placeholder="Serie / Thema">
-      <input type="text" id="inputCondition" placeholder="Zustand (OVP, lose, PSA …)">
-      <input type="number" id="inputPaid" placeholder="Kaufpreis €" step="0.01">
-      <input type="number" id="inputCurrent" placeholder="Aktueller Wert €" step="0.01">
+      <div></div>
+      <div class="full search-row">
+        <input type="text" id="inputSearch" placeholder="Name oder Artikelnr. eingeben …">
+        <button class="btn btn-accent search-btn" onclick="searchItem()" type="button">🔍</button>
+      </div>
     </div>
+    <div class="search-results" id="searchResults"></div>
+    <div class="search-selected" id="searchSelected"></div>
+    <div class="condition-btns" id="conditionBtns"></div>
     <div class="form-actions">
       <button class="btn btn-accent" onclick="addItem()">Speichern</button>
       <button class="btn btn-ghost" onclick="toggleForm()">Abbrechen</button>
@@ -245,11 +275,12 @@ body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px; min-
 
 <script>
 const CATEGORIES = {
-  bricks:  { label:'Klemmbausteine', emoji:'🧱', color:'var(--cat-bricks)',  types:['Set','Figur','Einzelteil'], brands:['Andere'], api:'BrickLink' },
-  cards:   { label:'Sammelkarten',   emoji:'🃏', color:'var(--cat-cards)',   types:['Karte','Pack','Display','Deck'], brands:['Pokémon TCG','Yu-Gi-Oh!','Magic: The Gathering','Andere'], api:'pokemontcg.io / Scryfall / YGOPRODeck' },
-  figures: { label:'Sammelfiguren',  emoji:'🦖', color:'var(--cat-figures)', types:['Figur','Set','Zubehör'],    brands:['Schleich','Papo','Funko Pop','Andere'], api:'eBay Sold (Apify)' },
-  toys:    { label:'Spielzeug',      emoji:'🚗', color:'var(--cat-toys)',    types:['Fahrzeug','Figur','Set','Zubehör'], brands:['Hot Wheels','Barbie','Playmobil','Matchbox','Andere'], api:'eBay Sold (Apify)' },
+  bricks:  { label:'Klemmbausteine', emoji:'🧱', color:'var(--cat-bricks)',  types:['Set','Figur','Einzelteil'], brands:['Andere'] },
+  cards:   { label:'Sammelkarten',   emoji:'🃏', color:'var(--cat-cards)',   types:['Karte','Pack','Display','Deck'], brands:['Pokémon TCG','Yu-Gi-Oh!','Magic: The Gathering','Andere'] },
+  figures: { label:'Sammelfiguren',  emoji:'🦖', color:'var(--cat-figures)', types:['Figur','Set','Zubehör'],    brands:['Schleich','Papo','Funko Pop','Andere'] },
+  toys:    { label:'Spielzeug',      emoji:'🚗', color:'var(--cat-toys)',    types:['Fahrzeug','Figur','Set','Zubehör'], brands:['Hot Wheels','Barbie','Playmobil','Matchbox','Andere'] },
 };
+const CONDITIONS = ['Original','Sehr gut','Gebraucht','Unvollständig'];
 
 const DEMO = [
   { id:'d1',  cat:'bricks',  brand:'',              type:'Set',      number:'75192', name:'Millennium Falcon UCS',  theme:'Star Wars',    condition:'OVP', paid:849.99, current:1289 },
@@ -429,6 +460,9 @@ function buildCatBar() {
   bar.innerHTML = h;
 }
 
+let selectedResult = null;
+let selectedCondition = '';
+
 function populateCatSelect() {
   const catSel = document.getElementById('inputCat');
   catSel.innerHTML = '<option value="">Kategorie</option>';
@@ -440,7 +474,125 @@ function populateCatSelect() {
     brandSel.innerHTML = '<option value="">Marke</option>';
     typeSel.innerHTML = '<option value="">Typ</option>';
     if (c) { c.brands.forEach(b => brandSel.innerHTML += `<option value="${b}">${b}</option>`); c.types.forEach(t => typeSel.innerHTML += `<option value="${t}">${t}</option>`); }
+    clearSearch();
   });
+  buildConditionBtns();
+}
+
+function buildConditionBtns() {
+  const container = document.getElementById('conditionBtns');
+  container.innerHTML = CONDITIONS.map(c => `<button class="condition-btn" onclick="pickCondition(this,'${c}')">${c}</button>`).join('');
+}
+
+function pickCondition(el, val) {
+  document.querySelectorAll('.condition-btn').forEach(b => b.classList.remove('selected'));
+  if (selectedCondition === val) { selectedCondition = ''; return; }
+  selectedCondition = val;
+  el.classList.add('selected');
+}
+
+function clearSearch() {
+  selectedResult = null;
+  document.getElementById('searchResults').classList.remove('open');
+  document.getElementById('searchResults').innerHTML = '';
+  document.getElementById('searchSelected').classList.remove('open');
+  document.getElementById('searchSelected').innerHTML = '';
+}
+
+async function searchItem() {
+  const q = document.getElementById('inputSearch').value.trim();
+  const cat = document.getElementById('inputCat').value;
+  const brand = document.getElementById('inputBrand').value;
+  if (!q) { toast('Suchbegriff eingeben'); return; }
+
+  const results = document.getElementById('searchResults');
+  results.innerHTML = '<div class="search-loading">Suche läuft …</div>';
+  results.classList.add('open');
+  clearSearch();
+  results.innerHTML = '<div class="search-loading">Suche läuft …</div>';
+  results.classList.add('open');
+
+  try {
+    let found = [];
+    if (cat === 'cards' && brand === 'Pokémon TCG') found = await searchPokemon(q);
+    else if (cat === 'cards' && brand === 'Magic: The Gathering') found = await searchMagic(q);
+    else if (cat === 'cards' && brand === 'Yu-Gi-Oh!') found = await searchYuGiOh(q);
+    else if (cat === 'cards') found = [...await searchPokemon(q), ...await searchMagic(q), ...await searchYuGiOh(q)];
+    else found = await searchGeneric(q, cat);
+
+    if (found.length === 0) {
+      results.innerHTML = '<div class="search-loading">Nichts gefunden. Du kannst den Namen oben eintragen und manuell speichern.</div>';
+      return;
+    }
+    results.innerHTML = found.slice(0, 8).map((r, i) => `<div class="search-result" onclick="pickResult(${i})">
+      ${r.image ? `<img src="${r.image}" alt="">` : ''}
+      <div class="sr-info"><div class="sr-name">${esc(r.name)}</div><div class="sr-meta">${esc(r.meta || '')}</div></div>
+      ${r.price ? `<div class="sr-price">${fmt(r.price)}</div>` : ''}
+    </div>`).join('');
+    window._searchResults = found.slice(0, 8);
+  } catch(e) {
+    results.innerHTML = '<div class="search-loading">Fehler bei der Suche. Versuche es nochmal.</div>';
+  }
+}
+
+function pickResult(i) {
+  const r = window._searchResults[i];
+  if (!r) return;
+  selectedResult = r;
+  document.getElementById('searchResults').classList.remove('open');
+  const sel = document.getElementById('searchSelected');
+  sel.classList.add('open');
+  sel.innerHTML = `<div class="ss-info">
+    <div class="ss-name">${esc(r.name)}</div>
+    <div class="ss-prices">
+      ${r.uvp ? `<div class="ss-price">UVP <strong>${fmt(r.uvp)}</strong></div>` : ''}
+      ${r.price ? `<div class="ss-price">Aktuell <strong>${fmt(r.price)}</strong></div>` : ''}
+    </div>
+  </div>
+  <button class="ss-clear" onclick="clearSearch()">✕</button>`;
+}
+
+async function searchPokemon(q) {
+  const r = await fetch('https://api.pokemontcg.io/v2/cards?q=name:' + encodeURIComponent(q) + '&pageSize=8&orderBy=-set.releaseDate');
+  if (!r.ok) return [];
+  const d = await r.json();
+  return (d.data || []).map(c => ({
+    name: c.name, number: c.number || '', theme: c.set?.name || '',
+    type: 'Karte', brand: 'Pokémon TCG',
+    meta: [c.set?.name, c.number, c.rarity].filter(Boolean).join(' · '),
+    image: c.images?.small || '',
+    uvp: 0, price: c.cardmarket?.prices?.averageSellPrice || c.tcgplayer?.prices?.holofoil?.market || c.tcgplayer?.prices?.normal?.market || 0
+  }));
+}
+
+async function searchMagic(q) {
+  const r = await fetch('https://api.scryfall.com/cards/search?q=' + encodeURIComponent(q) + '&order=released&dir=desc');
+  if (!r.ok) return [];
+  const d = await r.json();
+  return (d.data || []).slice(0, 8).map(c => ({
+    name: c.name, number: c.collector_number || '', theme: c.set_name || '',
+    type: 'Karte', brand: 'Magic: The Gathering',
+    meta: [c.set_name, c.collector_number, c.rarity].filter(Boolean).join(' · '),
+    image: c.image_uris?.small || (c.card_faces && c.card_faces[0]?.image_uris?.small) || '',
+    uvp: 0, price: parseFloat(c.prices?.eur) || parseFloat(c.prices?.usd) || 0
+  }));
+}
+
+async function searchYuGiOh(q) {
+  const r = await fetch('https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(q));
+  if (!r.ok) return [];
+  const d = await r.json();
+  return (d.data || []).slice(0, 8).map(c => ({
+    name: c.name, number: c.id?.toString() || '', theme: c.archetype || '',
+    type: 'Karte', brand: 'Yu-Gi-Oh!',
+    meta: [c.type, c.archetype, c.race].filter(Boolean).join(' · '),
+    image: c.card_images?.[0]?.image_url_small || '',
+    uvp: 0, price: parseFloat(c.card_prices?.[0]?.cardmarket_price) || parseFloat(c.card_prices?.[0]?.tcgplayer_price) || 0
+  }));
+}
+
+async function searchGeneric(q, cat) {
+  return [];
 }
 
 function filterCat(cat, el) { currentCat = cat; document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); render(); }
@@ -449,15 +601,30 @@ function photoUpload() { document.getElementById('photoHint').hidden = !document
 function photoUploadGlobal() { document.getElementById('addForm').classList.add('open'); document.getElementById('photoHint').hidden = false; }
 
 function addItem() {
-  const cat = document.getElementById('inputCat').value, brand = document.getElementById('inputBrand').value, type = document.getElementById('inputType').value;
-  const name = document.getElementById('inputName').value.trim(), number = document.getElementById('inputNumber').value.trim();
-  const theme = document.getElementById('inputTheme').value.trim(), condition = document.getElementById('inputCondition').value.trim();
-  const paid = parseFloat(document.getElementById('inputPaid').value) || 0, current = parseFloat(document.getElementById('inputCurrent').value) || 0;
+  const cat = document.getElementById('inputCat').value;
+  const brand = document.getElementById('inputBrand').value;
+  const type = document.getElementById('inputType').value;
+  const searchText = document.getElementById('inputSearch').value.trim();
+  const condition = selectedCondition;
+
+  const name = selectedResult ? selectedResult.name : searchText;
+  const number = selectedResult ? selectedResult.number : '';
+  const theme = selectedResult ? selectedResult.theme : '';
+  const paid = selectedResult ? (selectedResult.uvp || selectedResult.price || 0) : 0;
+  const current = selectedResult ? (selectedResult.price || 0) : 0;
+  const resultBrand = selectedResult ? (selectedResult.brand || brand) : brand;
+  const resultType = selectedResult ? (selectedResult.type || type || 'Sonstiges') : (type || 'Sonstiges');
+
   if (!cat || !name) { toast('Kategorie + Name eingeben'); return; }
-  items.push({ id:'i'+Date.now(), cat, brand, type:type||'Sonstiges', number, name, theme, condition, paid, current });
+  items.push({ id:'i'+Date.now(), cat, brand: resultBrand, type: resultType, number, name, theme, condition, paid, current });
   save(); render();
-  ['inputNumber','inputName','inputTheme','inputCondition','inputPaid','inputCurrent'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('inputBrand').selectedIndex = 0; document.getElementById('inputType').selectedIndex = 0;
+  document.getElementById('inputSearch').value = '';
+  document.getElementById('inputBrand').selectedIndex = 0;
+  document.getElementById('inputType').selectedIndex = 0;
+  selectedResult = null;
+  selectedCondition = '';
+  document.querySelectorAll('.condition-btn').forEach(b => b.classList.remove('selected'));
+  clearSearch();
   toast(name + ' hinzugefügt');
 }
 
@@ -531,7 +698,7 @@ function renderChart(data) {
 function fmt(n) { return n.toLocaleString('de-DE', { style:'currency', currency:'EUR' }); }
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 function toast(m) { const e = document.getElementById('toast'); e.textContent = m; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2000); }
-document.getElementById('inputCurrent').addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+document.getElementById('inputSearch').addEventListener('keydown', e => { if (e.key === 'Enter') searchItem(); });
 document.getElementById('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') authSubmit(); });
 document.getElementById('profileOverlay').addEventListener('click', e => { if (e.target === document.getElementById('profileOverlay')) closeProfile(); });
 checkSession();
